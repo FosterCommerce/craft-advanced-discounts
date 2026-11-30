@@ -6,6 +6,7 @@ namespace fostercommerce\advanceddiscounts\base;
 
 use Craft;
 use craft\commerce\adjusters\Shipping as ShippingAdjuster;
+use craft\commerce\base\PurchasableInterface;
 use craft\commerce\elements\Order;
 use craft\commerce\models\LineItem;
 use craft\commerce\models\OrderAdjustment;
@@ -283,8 +284,8 @@ abstract class DiscountType implements DiscountTypeInterface
 		$adjustments = [];
 
 		foreach ($order->getLineItems() as $lineItem) {
-			$purchasable = $lineItem->getPurchasable();
-			if ($purchasable === null) {
+			$purchasable = Purchasables::lineItemPurchasable($lineItem);
+			if (! $purchasable instanceof PurchasableInterface) {
 				continue;
 			}
 
@@ -332,16 +333,11 @@ abstract class DiscountType implements DiscountTypeInterface
 		$discountableUnits = [];
 
 		foreach ($order->getLineItems() as $lineItem) {
-			$purchasable = $lineItem->getPurchasable();
-			if ($purchasable === null) {
-				continue;
-			}
-
 			if (! $lineItem->getIsPromotable()) {
 				continue;
 			}
 
-			if (! Purchasables::matches($purchasable, $rule->discountedPurchasableType, $rule->discountedPurchasableIds)) {
+			if (! $rule->matchesDiscounted($lineItem)) {
 				continue;
 			}
 

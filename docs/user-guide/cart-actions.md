@@ -61,8 +61,10 @@ Combining **Item Subtotal** with **Line Items** discounts the same products twic
 
 The **Buy X, Get Y** discount type replaces the three actions with a single one. The customer buys a quantity of the products you choose and gets a quantity of the same or other products at a discount.
 
+Choose the products under **Customer buys** and **Customer gets** the same way as [Global Product Conditions](discounts.md#global-product-conditions): click **Limit to**, choose **Products** or **Variants**, then add rules, such as a product type or a field value, or choose items directly. Rows OR together. When another plugin adds its own purchasables, such as event tickets, **Other purchasables** chooses items of one purchasable type.
+
 - **Apply repeatedly** sets whether the reward can be earned more than once in a cart. On, a customer buying six of a "buy 2" trigger earns the reward three times. Off, they earn it once, however many they buy.
-- When the trigger product and the discounted product are the same, the customer needs both quantities added together. "Buy 2, get 1" of one variant needs 3 in the cart before the reward is earned.
+- When both sides cover the same products, the customer needs both quantities added together. "Buy 2, get 1" of one product type needs 3 in the cart before the reward is earned.
 - Both quantities must be at least 1.
 - If several units qualify for the reward, the plugin discounts the cheapest.
 - The plugin only discounts reward units already in the cart. It does not add them.

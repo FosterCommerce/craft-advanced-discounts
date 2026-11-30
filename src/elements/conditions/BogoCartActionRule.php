@@ -7,40 +7,23 @@ namespace fostercommerce\advanceddiscounts\elements\conditions;
 use Craft;
 use craft\base\conditions\BaseConditionRule;
 use craft\base\ElementInterface;
+use craft\commerce\base\PurchasableInterface;
 use craft\commerce\elements\Order;
 use craft\commerce\elements\Variant;
+use craft\commerce\models\LineItem;
+use craft\elements\conditions\ElementConditionInterface;
 use craft\elements\conditions\ElementConditionRuleInterface;
 use craft\elements\db\ElementQueryInterface;
 use craft\helpers\Cp;
 use craft\helpers\Html;
-use craft\helpers\UrlHelper;
+use fostercommerce\advanceddiscounts\helpers\NestedConditionConfig;
 use fostercommerce\advanceddiscounts\helpers\Purchasables;
 
 class BogoCartActionRule extends BaseConditionRule implements ElementConditionRuleInterface
 {
 	use DiscountValueTrait;
 
-	/**
-	 * @var class-string<ElementInterface>
-	 */
-	public string $buyPurchasableType = Variant::class;
-
-	/**
-	 * @var int[]
-	 */
-	public array $buyPurchasableIds = [];
-
 	public ?int $buyQuantity = null;
-
-	/**
-	 * @var class-string<ElementInterface>
-	 */
-	public string $discountedPurchasableType = Variant::class;
-
-	/**
-	 * @var int[]
-	 */
-	public array $discountedPurchasableIds = [];
 
 	public ?int $discountedQuantity = null;
 
@@ -49,6 +32,117 @@ class BogoCartActionRule extends BaseConditionRule implements ElementConditionRu
 	public string $discountType = 'percentage';
 
 	public ?float $discountValue = 100;
+
+	private ?BuyXGetYProductCondition $_buyCondition = null;
+
+	private ?BuyXGetYProductCondition $_discountedCondition = null;
+
+	/**
+	 * @var array{buy: class-string<ElementInterface>, discounted: class-string<ElementInterface>}
+	 */
+	private array $_deprecatedPurchasableTypes = [
+		'buy' => Variant::class,
+		'discounted' => Variant::class,
+	];
+
+	public function __construct($config = [])
+	{
+		// Leave out a missing condition, so the deprecated list keys can set it
+		foreach (['buyCondition', 'discountedCondition'] as $conditionKey) {
+			$condition = NestedConditionConfig::extract($config, $conditionKey);
+			if ($condition === []) {
+				unset($config[$conditionKey]);
+			} else {
+				$config[$conditionKey] = $condition;
+			}
+		}
+
+		parent::__construct($config);
+	}
+
+	/**
+	 * @deprecated in 1.4.0. Use `getBuyCondition()` instead.
+	 * @return class-string<ElementInterface>
+	 */
+	public function getBuyPurchasableType(): string
+	{
+		$this->logDeprecation('buyPurchasableType', 'getBuyCondition()');
+
+		return $this->pickType('buy');
+	}
+
+	/**
+	 * @deprecated in 1.4.0. Use `setBuyCondition()` instead.
+	 * @param class-string<ElementInterface> $purchasableType
+	 */
+	public function setBuyPurchasableType(string $purchasableType): void
+	{
+		$this->logDeprecation('buyPurchasableType', 'setBuyCondition()');
+		$this->setPick('buy', $purchasableType, $this->getBuyCondition()->firstPick()[1] ?? []);
+	}
+
+	/**
+	 * @deprecated in 1.4.0. Use `getBuyCondition()` instead.
+	 * @return int[]
+	 */
+	public function getBuyPurchasableIds(): array
+	{
+		$this->logDeprecation('buyPurchasableIds', 'getBuyCondition()');
+
+		return $this->getBuyCondition()->firstPick()[1] ?? [];
+	}
+
+	/**
+	 * @deprecated in 1.4.0. Use `setBuyCondition()` instead.
+	 * @param array<int, int|string> $purchasableIds
+	 */
+	public function setBuyPurchasableIds(array $purchasableIds): void
+	{
+		$this->logDeprecation('buyPurchasableIds', 'setBuyCondition()');
+		$this->setPick('buy', $this->pickType('buy'), $purchasableIds);
+	}
+
+	/**
+	 * @deprecated in 1.4.0. Use `getDiscountedCondition()` instead.
+	 * @return class-string<ElementInterface>
+	 */
+	public function getDiscountedPurchasableType(): string
+	{
+		$this->logDeprecation('discountedPurchasableType', 'getDiscountedCondition()');
+
+		return $this->pickType('discounted');
+	}
+
+	/**
+	 * @deprecated in 1.4.0. Use `setDiscountedCondition()` instead.
+	 * @param class-string<ElementInterface> $purchasableType
+	 */
+	public function setDiscountedPurchasableType(string $purchasableType): void
+	{
+		$this->logDeprecation('discountedPurchasableType', 'setDiscountedCondition()');
+		$this->setPick('discounted', $purchasableType, $this->getDiscountedCondition()->firstPick()[1] ?? []);
+	}
+
+	/**
+	 * @deprecated in 1.4.0. Use `getDiscountedCondition()` instead.
+	 * @return int[]
+	 */
+	public function getDiscountedPurchasableIds(): array
+	{
+		$this->logDeprecation('discountedPurchasableIds', 'getDiscountedCondition()');
+
+		return $this->getDiscountedCondition()->firstPick()[1] ?? [];
+	}
+
+	/**
+	 * @deprecated in 1.4.0. Use `setDiscountedCondition()` instead.
+	 * @param array<int, int|string> $purchasableIds
+	 */
+	public function setDiscountedPurchasableIds(array $purchasableIds): void
+	{
+		$this->logDeprecation('discountedPurchasableIds', 'setDiscountedCondition()');
+		$this->setPick('discounted', $this->pickType('discounted'), $purchasableIds);
+	}
 
 	public function getLabel(): string
 	{
@@ -69,13 +163,53 @@ class BogoCartActionRule extends BaseConditionRule implements ElementConditionRu
 		return true;
 	}
 
+	public function getBuyCondition(): BuyXGetYProductCondition
+	{
+		return $this->productCondition($this->_buyCondition, 'buyCondition');
+	}
+
+	/**
+	 * @param ElementConditionInterface|string|array<string, mixed>|null $condition
+	 */
+	public function setBuyCondition(ElementConditionInterface|string|array|null $condition): void
+	{
+		/** @var BuyXGetYProductCondition $productCondition */
+		$productCondition = NestedConditionConfig::build($condition, BuyXGetYProductCondition::class);
+		$this->_buyCondition = $productCondition;
+	}
+
+	public function getDiscountedCondition(): BuyXGetYProductCondition
+	{
+		return $this->productCondition($this->_discountedCondition, 'discountedCondition');
+	}
+
+	/**
+	 * @param ElementConditionInterface|string|array<string, mixed>|null $condition
+	 */
+	public function setDiscountedCondition(ElementConditionInterface|string|array|null $condition): void
+	{
+		/** @var BuyXGetYProductCondition $productCondition */
+		$productCondition = NestedConditionConfig::build($condition, BuyXGetYProductCondition::class);
+		$this->_discountedCondition = $productCondition;
+	}
+
+	public function matchesBuy(LineItem $lineItem): bool
+	{
+		return $this->matchesLineItem($this->getBuyCondition(), $lineItem);
+	}
+
+	public function matchesDiscounted(LineItem $lineItem): bool
+	{
+		return $this->matchesLineItem($this->getDiscountedCondition(), $lineItem);
+	}
+
 	public function earnedQuantity(Order $order): int
 	{
 		if (($this->buyQuantity ?? 0) < 1 || ($this->discountedQuantity ?? 0) < 1) {
 			return 0;
 		}
 
-		$bundleSize = $this->bundleSize();
+		$bundleSize = $this->bundleSize($order);
 		$buyQty = $this->buyCartQuantity($order);
 
 		return $this->repeat
@@ -89,7 +223,7 @@ class BogoCartActionRule extends BaseConditionRule implements ElementConditionRu
 			return 0;
 		}
 
-		$bundleSize = $this->bundleSize();
+		$bundleSize = $this->bundleSize($order);
 		$buyQuantity = $this->buyCartQuantity($order);
 
 		// Without repeating there is no next reward to count towards once the first is earned.
@@ -108,16 +242,30 @@ class BogoCartActionRule extends BaseConditionRule implements ElementConditionRu
 	public function getConfig(): array
 	{
 		return array_merge(parent::getConfig(), [
-			'buyPurchasableType' => $this->buyPurchasableType,
-			'buyPurchasableIds' => $this->buyPurchasableIds,
+			'buyCondition' => $this->getBuyCondition()->getConfig(),
 			'buyQuantity' => $this->buyQuantity,
-			'discountedPurchasableType' => $this->discountedPurchasableType,
-			'discountedPurchasableIds' => $this->discountedPurchasableIds,
+			'discountedCondition' => $this->getDiscountedCondition()->getConfig(),
 			'discountedQuantity' => $this->discountedQuantity,
 			'repeat' => $this->repeat,
 			'discountType' => $this->discountType,
 			'discountValue' => $this->discountValue,
 		]);
+	}
+
+	public function validateProductCondition(string $attribute): void
+	{
+		/** @var BuyXGetYProductCondition $condition */
+		$condition = $this->{$attribute};
+
+		if ($condition->getConditionRules() === []) {
+			$this->addError($attribute, Craft::t('advanced-discounts', $attribute === 'buyCondition' ? 'rules.error.bogoBuyEmpty' : 'rules.error.bogoGetEmpty'));
+			return;
+		}
+
+		$rowsError = $condition->rowsError();
+		if ($rowsError !== null) {
+			$this->addError($attribute, $rowsError);
+		}
 	}
 
 	protected function inputHtml(): string
@@ -135,24 +283,8 @@ class BogoCartActionRule extends BaseConditionRule implements ElementConditionRu
 				'placeholder' => Craft::t('advanced-discounts', 'rules.quantity'),
 				'class' => 'advanced-discount-qty-input',
 			]) .
-			Html::hiddenLabel(Craft::t('advanced-discounts', 'rules.bogo.customerBuys'), 'buyPurchasableType') .
-			Cp::selectHtml([
-				'id' => 'buyPurchasableType',
-				'name' => 'buyPurchasableType',
-				'options' => Purchasables::typeOptions(),
-				'value' => $this->buyPurchasableType,
-				'inputAttributes' => [
-					'hx' => [
-						'post' => UrlHelper::actionUrl('conditions/render'),
-					],
-				],
-			]) .
-			Cp::elementSelectHtml([
-				'elementType' => $this->buyPurchasableType,
-				'id' => 'buyPurchasableIds',
-				'name' => 'buyPurchasableIds',
-				'elements' => $this->selectedElements($this->buyPurchasableType, $this->buyPurchasableIds),
-				'limit' => null,
+			Html::tag('div', $this->getBuyCondition()->getBuilderHtml(), [
+				'class' => 'flex-grow',
 			]),
 			[
 				'class' => ['flex', 'flex-start', 'gap-s'],
@@ -172,24 +304,8 @@ class BogoCartActionRule extends BaseConditionRule implements ElementConditionRu
 				'placeholder' => Craft::t('advanced-discounts', 'rules.quantity'),
 				'class' => 'advanced-discount-qty-input',
 			]) .
-			Html::hiddenLabel(Craft::t('advanced-discounts', 'rules.bogo.customerGets'), 'discountedPurchasableType') .
-			Cp::selectHtml([
-				'id' => 'discountedPurchasableType',
-				'name' => 'discountedPurchasableType',
-				'options' => Purchasables::typeOptions(),
-				'value' => $this->discountedPurchasableType,
-				'inputAttributes' => [
-					'hx' => [
-						'post' => UrlHelper::actionUrl('conditions/render'),
-					],
-				],
-			]) .
-			Cp::elementSelectHtml([
-				'elementType' => $this->discountedPurchasableType,
-				'id' => 'discountedPurchasableIds',
-				'name' => 'discountedPurchasableIds',
-				'elements' => $this->selectedElements($this->discountedPurchasableType, $this->discountedPurchasableIds),
-				'limit' => null,
+			Html::tag('div', $this->getDiscountedCondition()->getBuilderHtml(), [
+				'class' => 'flex-grow',
 			]),
 			[
 				'class' => ['flex', 'flex-start', 'gap-s'],
@@ -240,7 +356,8 @@ class BogoCartActionRule extends BaseConditionRule implements ElementConditionRu
 	protected function defineRules(): array
 	{
 		return array_merge(parent::defineRules(), [
-			[['buyPurchasableType', 'buyPurchasableIds', 'discountedPurchasableType', 'discountedPurchasableIds', 'repeat'], 'safe'],
+			[['repeat', 'buyPurchasableType', 'buyPurchasableIds', 'discountedPurchasableType', 'discountedPurchasableIds'], 'safe'],
+			[['buyCondition', 'discountedCondition'], 'validateProductCondition'],
 			[['buyQuantity', 'discountedQuantity'],
 				'integer',
 				'min' => 1,
@@ -248,13 +365,46 @@ class BogoCartActionRule extends BaseConditionRule implements ElementConditionRu
 		], $this->discountValueRules());
 	}
 
-	private function bundleSize(): int
+	private function productCondition(?BuyXGetYProductCondition $condition, string $name): BuyXGetYProductCondition
 	{
-		$buyVariantIds = Purchasables::expandToVariantIds($this->buyPurchasableType, $this->buyPurchasableIds);
-		$discountedVariantIds = Purchasables::expandToVariantIds($this->discountedPurchasableType, $this->discountedPurchasableIds);
-		$overlaps = array_intersect($buyVariantIds, $discountedVariantIds) !== [];
+		$condition ??= new BuyXGetYProductCondition();
+		$condition->mainTag = 'div';
+		$condition->name = $name;
 
-		return ($this->buyQuantity ?? 0) + ($overlaps ? ($this->discountedQuantity ?? 0) : 0);
+		return $condition;
+	}
+
+	private function matchesLineItem(BuyXGetYProductCondition $condition, LineItem $lineItem): bool
+	{
+		$purchasable = Purchasables::lineItemPurchasable($lineItem);
+
+		return $purchasable instanceof PurchasableInterface && $condition->matchElement($purchasable);
+	}
+
+	/**
+	 * Count the units one reward needs, including the reward units when both sides cover the same products.
+	 */
+	private function bundleSize(Order $order): int
+	{
+		return (int) $this->buyQuantity + ($this->sidesOverlap($order) ? (int) $this->discountedQuantity : 0);
+	}
+
+	/**
+	 * Compare the sides' rules too, so an empty cart reports the full count for "buy 1, get 1" on one product.
+	 */
+	private function sidesOverlap(Order $order): bool
+	{
+		if (self::withoutUids($this->getBuyCondition()->getConfig()) === self::withoutUids($this->getDiscountedCondition()->getConfig())) {
+			return true;
+		}
+
+		foreach ($order->getLineItems() as $lineItem) {
+			if ($lineItem->getIsPromotable() && $this->matchesBuy($lineItem) && $this->matchesDiscounted($lineItem)) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	private function buyCartQuantity(Order $order): int
@@ -262,8 +412,7 @@ class BogoCartActionRule extends BaseConditionRule implements ElementConditionRu
 		$totalQty = 0;
 
 		foreach ($order->getLineItems() as $lineItem) {
-			$purchasable = $lineItem->getPurchasable();
-			if ($purchasable !== null && $lineItem->getIsPromotable() && Purchasables::matches($purchasable, $this->buyPurchasableType, $this->buyPurchasableIds)) {
+			if ($lineItem->getIsPromotable() && $this->matchesBuy($lineItem)) {
 				$totalQty += $lineItem->qty;
 			}
 		}
@@ -272,19 +421,51 @@ class BogoCartActionRule extends BaseConditionRule implements ElementConditionRu
 	}
 
 	/**
-	 * @param class-string<ElementInterface> $purchasableType
-	 * @param int[] $purchasableIds
-	 * @return array<int, ElementInterface|array<string, mixed>>
+	 * @param 'buy'|'discounted' $side
+	 * @return class-string<ElementInterface>
 	 */
-	private function selectedElements(string $purchasableType, array $purchasableIds): array
+	private function pickType(string $side): string
 	{
-		if ($purchasableIds === []) {
-			return [];
-		}
+		$condition = $side === 'buy' ? $this->getBuyCondition() : $this->getDiscountedCondition();
 
-		return $purchasableType::find()
-			->id($purchasableIds)
-			->status(null)
-			->all();
+		return $condition->firstPick()[0] ?? $this->_deprecatedPurchasableTypes[$side];
+	}
+
+	/**
+	 * Replace a side with one hand-picked row, for the deprecated list properties.
+	 *
+	 * @param 'buy'|'discounted' $side
+	 * @param class-string<ElementInterface> $purchasableType
+	 * @param array<int, int|string> $purchasableIds
+	 */
+	private function setPick(string $side, string $purchasableType, array $purchasableIds): void
+	{
+		// Remember the type, since an empty pick builds a side without rows
+		$this->_deprecatedPurchasableTypes[$side] = $purchasableType;
+		$condition = BuyXGetYProductCondition::fromPick($purchasableType, $purchasableIds);
+
+		if ($side === 'buy') {
+			$this->_buyCondition = $condition;
+		} else {
+			$this->_discountedCondition = $condition;
+		}
+	}
+
+	private function logDeprecation(string $property, string $replacement): void
+	{
+		Craft::$app->getDeprecator()->log(self::class . '::$' . $property, '`' . self::class . '::$' . $property . "` is deprecated. Use `{$replacement}` instead.");
+	}
+
+	/**
+	 * Drop each rule's random UID, so two sides with the same rules compare equal.
+	 *
+	 * @param array<mixed> $config
+	 * @return array<mixed>
+	 */
+	private static function withoutUids(array $config): array
+	{
+		unset($config['uid']);
+
+		return array_map(static fn (mixed $value): mixed => is_array($value) ? self::withoutUids($value) : $value, $config);
 	}
 }

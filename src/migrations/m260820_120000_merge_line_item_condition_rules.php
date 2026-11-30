@@ -42,7 +42,7 @@ class m260820_120000_merge_line_item_condition_rules extends Migration
 			}
 
 			$this->update(Discount::TABLE_NAME, [
-				'settings' => Json::encode($migrated),
+				'settings' => $migrated,
 			], [
 				'id' => $row['id'],
 			], [], false);

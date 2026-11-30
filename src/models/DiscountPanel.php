@@ -183,8 +183,8 @@ class DiscountPanel extends Model
 			} elseif ($conditionRule instanceof BogoCartActionRule) {
 				$variantIds = array_merge(
 					$variantIds,
-					Purchasables::expandToVariantIds($conditionRule->buyPurchasableType, $conditionRule->buyPurchasableIds),
-					Purchasables::expandToVariantIds($conditionRule->discountedPurchasableType, $conditionRule->discountedPurchasableIds)
+					$conditionRule->getBuyCondition()->pickedVariantIds(),
+					$conditionRule->getDiscountedCondition()->pickedVariantIds()
 				);
 			}
 		}

@@ -7,6 +7,7 @@ namespace fostercommerce\advanceddiscounts\elements\conditions;
 use Craft;
 use craft\base\conditions\BaseElementSelectConditionRule;
 use craft\base\ElementInterface;
+use craft\commerce\base\PurchasableInterface;
 use craft\commerce\elements\Order;
 use craft\commerce\elements\Variant;
 use craft\commerce\models\LineItem;
@@ -78,8 +79,8 @@ class LineItemMatchConditionRule extends BaseElementSelectConditionRule implemen
 		$matchedQuantity = 0;
 
 		foreach ($lineItems as $lineItem) {
-			$purchasable = $lineItem->getPurchasable();
-			if ($purchasable === null) {
+			$purchasable = Purchasables::lineItemPurchasable($lineItem);
+			if (! $purchasable instanceof PurchasableInterface) {
 				continue;
 			}
 

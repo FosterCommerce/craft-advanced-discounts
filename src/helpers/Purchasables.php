@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace fostercommerce\advanceddiscounts\helpers;
 
 use craft\base\ElementInterface;
+use craft\commerce\base\PurchasableInterface;
 use craft\commerce\db\Table;
 use craft\commerce\elements\Product;
 use craft\commerce\elements\Variant;
+use craft\commerce\models\LineItem;
 use craft\commerce\Plugin as CommercePlugin;
 use craft\db\Query;
 
@@ -42,6 +44,15 @@ final class Purchasables
 		];
 
 		return $options;
+	}
+
+	/**
+	 * Get a line item's purchasable, or null for a custom line item.
+	 */
+	public static function lineItemPurchasable(LineItem $lineItem): ?PurchasableInterface
+	{
+		// Check the ID first, since reading a custom line item's purchasable throws
+		return $lineItem->purchasableId !== null ? $lineItem->getPurchasable() : null;
 	}
 
 	/**

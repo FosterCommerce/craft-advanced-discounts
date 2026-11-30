@@ -41,7 +41,7 @@ class Plugin extends BasePlugin
 
 	public bool $hasCpSettings = true;
 
-	public string $schemaVersion = '1.2.0';
+	public string $schemaVersion = '1.4.0';
 
 	/**
 	 * @return array<string, mixed>

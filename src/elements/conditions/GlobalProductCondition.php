@@ -41,6 +41,29 @@ class GlobalProductCondition extends ElementCondition
 	}
 
 	/**
+	 * Get the error for a Products or Variants row without rules, or a pick without items.
+	 */
+	public function rowsError(): ?string
+	{
+		foreach ($this->getConditionRules() as $conditionRule) {
+			if ($conditionRule instanceof NestedElementConditionRule) {
+				$elementRules = $conditionRule->getElementCondition()->getConditionRules();
+				if ($elementRules === []) {
+					return Craft::t('advanced-discounts', 'edit.error.productConditionRowEmpty');
+				}
+
+				foreach ($elementRules as $elementRule) {
+					if ($elementRule instanceof SelectedElementsConditionRule && $elementRule->getElementIds() === []) {
+						return Craft::t('advanced-discounts', 'edit.error.productConditionPickEmpty');
+					}
+				}
+			}
+		}
+
+		return null;
+	}
+
+	/**
 	 * @return array<int, class-string>
 	 */
 	protected function selectableConditionRules(): array
