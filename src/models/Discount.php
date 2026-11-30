@@ -14,7 +14,6 @@ use fostercommerce\advanceddiscounts\discounttypes\AdvancedDiscountType;
 use fostercommerce\advanceddiscounts\elements\conditions\CartCondition;
 use fostercommerce\advanceddiscounts\elements\conditions\GlobalProductCondition;
 use fostercommerce\advanceddiscounts\elements\conditions\MessageActionRule;
-use fostercommerce\advanceddiscounts\elements\conditions\NestedElementConditionRule;
 use fostercommerce\advanceddiscounts\enums\TaxBasis;
 use fostercommerce\advanceddiscounts\helpers\NestedConditionConfig;
 use fostercommerce\advanceddiscounts\helpers\SiteText;
@@ -56,7 +55,7 @@ class Discount extends Model
 
 	private ?ElementConditionInterface $_globalCartCondition = null;
 
-	private ?ElementConditionInterface $_productCondition = null;
+	private ?GlobalProductCondition $_productCondition = null;
 
 	/**
 	 * @var Coupon[]|null
@@ -94,7 +93,7 @@ class Discount extends Model
 		$this->_globalCartCondition = NestedConditionConfig::build($condition, CartCondition::class);
 	}
 
-	public function getProductCondition(): ElementConditionInterface
+	public function getProductCondition(): GlobalProductCondition
 	{
 		// Limit Advanced discounts only, since Buy X, Get Y chooses its own products
 		$condition = $this->type === AdvancedDiscountType::handle() ? $this->_productCondition : null;
@@ -110,7 +109,9 @@ class Discount extends Model
 	 */
 	public function setProductCondition(ElementConditionInterface|string|array|null $condition): void
 	{
-		$this->_productCondition = NestedConditionConfig::build($condition, GlobalProductCondition::class);
+		/** @var GlobalProductCondition $productCondition */
+		$productCondition = NestedConditionConfig::build($condition, GlobalProductCondition::class);
+		$this->_productCondition = $productCondition;
 	}
 
 	public function getNameForSite(Site $site): string
@@ -225,11 +226,9 @@ class Discount extends Model
 
 	public function validateProductCondition(): void
 	{
-		foreach ($this->getProductCondition()->getConditionRules() as $conditionRule) {
-			if ($conditionRule instanceof NestedElementConditionRule && $conditionRule->getElementCondition()->getConditionRules() === []) {
-				$this->addError('productCondition', Craft::t('advanced-discounts', 'edit.error.productConditionRowEmpty'));
-				return;
-			}
+		$rowsError = $this->getProductCondition()->rowsError();
+		if ($rowsError !== null) {
+			$this->addError('productCondition', $rowsError);
 		}
 	}
 
@@ -244,7 +243,7 @@ class Discount extends Model
 
 			foreach ($panel->getCartActionCondition()->getConditionRules() as $actionRule) {
 				// Validate only the action values, since action rules leave the base rule's operator unset
-				if ($actionRule instanceof Model && ! $actionRule->validate(['discountValue', 'buyQuantity', 'discountedQuantity'])) {
+				if ($actionRule instanceof Model && ! $actionRule->validate(['discountValue', 'buyQuantity', 'discountedQuantity', 'buyCondition', 'discountedCondition'])) {
 					array_push($errors, ...array_values($actionRule->getFirstErrors()));
 				}
 			}

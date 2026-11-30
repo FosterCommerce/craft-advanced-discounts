@@ -1,5 +1,22 @@
 # Release Notes for Advanced Discounts
 
+## 1.4.0 - 2026-11-30
+
+### Added
+- Added the ability to choose Buy X, Get Y products by rule, such as a product type or a field value.
+
+### Changed
+- Buy X, Get Y products are now chosen with “Limit to” rows, and saved products are converted on update.
+- Saving a discount now requires at least one item in each Product, Variant, or Other purchasables rule, and products on both sides of a Buy X, Get Y discount.
+
+### Deprecated
+- Deprecated `BogoCartActionRule::$buyPurchasableType`, `$buyPurchasableIds`, `$discountedPurchasableType`, and `$discountedPurchasableIds`. Use `buyCondition` and `discountedCondition` instead.
+
+### Fixed
+- Fixed a bug where updating to 1.1.0 could leave a discount without its conditions and groups.
+- Fixed a bug where a Product or Variant rule whose chosen items had all been deleted made Global Product Conditions cover every product.
+- Fixed an error that occurred when an order with a custom line item was recalculated and a discount had a Line Items action or condition, or was a Buy X, Get Y discount.
+
 ## 1.3.0 - 2026-11-24
 
 ### Added

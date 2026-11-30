@@ -68,7 +68,9 @@ Global Cart Conditions gate the whole discount, such as a date range covering th
 
 Global Product Conditions limit an **Advanced** discount to line items for matching products or variants. The field appears only when **Type** is **Advanced**, because Buy X, Get Y names its own products. Click **Limit to**, choose **Products** or **Variants**, then add rules for that type. The rules include Commerce's product or variant rules, one rule per custom field, and **Product** or **Variant** for choosing items directly. For example, choose **Products** and add a rule for the field that marks parts.
 
-To add another row, click **OR**. A line item matches when any row matches it. Each row needs at least one rule.
+![Global Product Conditions limiting a discount to Clothing products](../../resources/img/demo-products-matched-by-rule.png)
+
+To add another row, click **OR**. A line item matches when any row matches it. Each row needs at least one rule, and each **Product** or **Variant** rule at least one item.
 
 Only matching line items count toward the discount's conditions and the amounts in its messages. Only matching line items get the discount. A **Shipping** action takes its discount off the whole shipping cost, and only when the cart has at least one matching line item. Line items that do not match can still get later discounts, unless this discount has **Stop Processing Further Discounts** on.
 

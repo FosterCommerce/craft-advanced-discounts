@@ -31,7 +31,8 @@ class SelectedElementsConditionRule extends BaseElementSelectConditionRule imple
 
 	public function matchElement(ElementInterface $element): bool
 	{
-		return $this->matchValue($element->id);
+		// Don't match an empty pick, which matchValue() treats as every element
+		return $this->getElementIds() !== [] && $this->matchValue($element->id);
 	}
 
 	/**

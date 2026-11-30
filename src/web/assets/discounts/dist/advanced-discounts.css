@@ -70,10 +70,10 @@
 }
 
 /* Buy X, Get Y builds a fixed rule, so the condition builder's own controls are hidden */
-.advanced-discount-bundle .condition-footer,
-.advanced-discount-bundle .rule-switcher,
-.advanced-discount-bundle .rule-actions,
-.advanced-discount-bundle .rule-move {
+.advanced-discount-bundle .condition-footer:not(.advanced-discount-bundle-inner *),
+.advanced-discount-bundle .rule-switcher:not(.advanced-discount-bundle-inner *),
+.advanced-discount-bundle .rule-actions:not(.advanced-discount-bundle-inner *),
+.advanced-discount-bundle .rule-move:not(.advanced-discount-bundle-inner *) {
 	display: none;
 }
 
@@ -236,8 +236,9 @@
 	fill: #d8af7c;
 }
 
-/* Label each Global Product Conditions row after the first, since those rows OR together */
-.condition-main:has(> input[name$="[class]"][value$="GlobalProductCondition"]) > .condition > .condition-rule + .condition-rule::before {
+/* Label each product condition row after the first, since those rows OR together */
+.condition-main:has(> input[name$="[class]"][value$="GlobalProductCondition"]) > .condition > .condition-rule + .condition-rule::before,
+.condition-main:has(> input[name$="[class]"][value$="BuyXGetYProductCondition"]) > .condition > .condition-rule + .condition-rule::before {
 	content: var(--advanced-discount-or-label);
 	display: block;
 	width: 100%;

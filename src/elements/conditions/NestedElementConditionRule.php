@@ -14,7 +14,7 @@ use craft\helpers\Html;
 use fostercommerce\advanceddiscounts\helpers\NestedConditionConfig;
 
 /**
- * A Global Product Conditions row that matches a line item's variant against its own product or variant condition.
+ * A product condition row that matches a line item's variant against its own product or variant condition.
  */
 abstract class NestedElementConditionRule extends BaseConditionRule implements ElementConditionRuleInterface
 {
@@ -67,11 +67,13 @@ abstract class NestedElementConditionRule extends BaseConditionRule implements E
 		]);
 	}
 
-	/**
-	 * @param Variant $element
-	 */
 	public function matchElement(ElementInterface $element): bool
 	{
+		// Buy X, Get Y also tests other plugins' purchasables, which aren't variants
+		if (! $element instanceof Variant) {
+			return false;
+		}
+
 		$elementToMatch = $this->elementToMatch($element);
 
 		return $elementToMatch instanceof ElementInterface && $this->getElementCondition()->matchElement($elementToMatch);

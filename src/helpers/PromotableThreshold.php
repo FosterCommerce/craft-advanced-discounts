@@ -170,12 +170,7 @@ final class PromotableThreshold
 			return true;
 		}
 
-		// Skip custom line items before reading the purchasable, which throws for them
-		if ($lineItem->purchasableId === null) {
-			return false;
-		}
-
-		$purchasable = $lineItem->getPurchasable();
+		$purchasable = Purchasables::lineItemPurchasable($lineItem);
 
 		return $purchasable instanceof Variant && $productCondition->matchElement($purchasable);
 	}
